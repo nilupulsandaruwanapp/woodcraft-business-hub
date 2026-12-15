@@ -91,8 +91,21 @@ function bindGlobal(){
  $('#businessSwitch').addEventListener('click',e=>{const b=e.target.closest('[data-business]');if(!b)return;state.activeBusiness=b.dataset.business;$$('#businessSwitch button').forEach(x=>x.classList.toggle('active',x===b));save();render()});
  $('#modalBack').addEventListener('click',e=>{if(e.target===$('#modalBack'))closeModal()});
 }
-function render(){const [title,sub]=titles[currentPage];$('#pageTitle').textContent=title;$('#pageSub').textContent=sub;const f={dashboard:dashboardPage,businesses:businessesPage,customers:customersPage,whatsapp:whatsappPage,orders:ordersPage,finance:financePage,invoices:invoicesPage,letterhead:letterheadPage,extensions:extensionsPage,backup:backupPage,settings:settingsPage};$('#view').innerHTML=f[currentPage]();wirePage()}
+function render(){try{const [title,sub]=titles[currentPage];$('#pageTitle').textContent=title;$('#pageSub').textContent=sub;const f={dashboard:dashboardPage,businesses:businessesPage,customers:customersPage,whatsapp:whatsappPage,orders:ordersPage,finance:financePage,invoices:invoicesPage,letterhead:letterheadPage,extensions:extensionsPage,backup:backupPage,settings:settingsPage};$('#view').innerHTML=f[currentPage]();wirePage()}catch(error){console.error('WOODCRAFT BUSINESS HUB render error:',error);$('#view').innerHTML=`<div class="card"><h2>App loading error</h2><p>The page could not be displayed. Please refresh the app.</p><p class="hint">${escapeHtml(error?.message||String(error))}</p></div>`}}
 function cardStat(label,value,foot=''){return `<div class="card"><div class="stat-label">${label}</div><div class="stat-value">${value}</div><div class="stat-foot">${foot}</div></div>`}
+// Currency-safe summary helpers. Never add amounts from different currencies.
+function groupedMoney(rows, amountOf){
+ const totals={};
+ rows.forEach(row=>{const currency=row.currency||'LKR';totals[currency]=(totals[currency]||0)+(Number(amountOf(row))||0)});
+ return Object.entries(totals).sort(([a],[b])=>a.localeCompare(b)).map(([currency,total])=>money(total,currency)).join(' · ')||money(0,'LKR');
+}
+function multiMoney(rows){return groupedMoney(rows,row=>row.amount)}
+function netByCurrency(rows){
+ const totals={};
+ rows.forEach(row=>{const currency=row.currency||'LKR';const sign=row.type==='expense'?-1:1;totals[currency]=(totals[currency]||0)+sign*(Number(row.amount)||0)});
+ return Object.entries(totals).sort(([a],[b])=>a.localeCompare(b)).map(([currency,total])=>money(total,currency)).join(' · ')||money(0,'LKR');
+}
+function outstandingByCurrency(rows){return groupedMoney(rows,row=>Math.max(0,(Number(row.total)||0)-(Number(row.paid)||0)))}
 function dashboardPage(){
  const orders=visible(state.orders),customers=visible(state.customers),tx=visible(state.transactions),inc=multiMoney(tx.filter(x=>x.type==='income')),exp=multiMoney(tx.filter(x=>x.type==='expense')),net=netByCurrency(tx),pending=orders.filter(x=>!['Delivered','Cancelled'].includes(x.status)).length;
  const recent=[...orders].sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).slice(0,6);
